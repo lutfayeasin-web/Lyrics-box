@@ -1,0 +1,827 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Lyricbox</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A phone songbook for saving songs and lyrics with no account needed. Add, edit, search and favorite songs, read lyrics with verse and chorus labels, and back them up to a file. Black with mauve pink accents. Also called a lyrics notebook or songwriting journal.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Serif+Display:ital@0;1&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap">
+<style>
+/* Layout: one phone-first column. Song list opens into a reader; the editor is its own full view; one floating "New song" pill.
+   Black ground, mauve pink only on what is tappable and on section labels. */
+:root{
+  --bg:#09060a;
+  --surface:#130d12;
+  --surface-2:#1c1319;
+  --line:#2d212a;
+  --fg:#f3e9ee;
+  --muted:#a8939e;
+  --faint:#9a8693;
+  --accent:#d48ba6;
+  --accent-hi:#e9abc1;
+  --accent-ink:#1b0b13;
+  --accent-soft:rgba(212,139,166,.14);
+  --accent-line:rgba(212,139,166,.42);
+  --danger:#ef6f5e;
+  --display:"DM Serif Display", Georgia, "Times New Roman", serif;
+  --body:"DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --lyric:"Newsreader", Georgia, "Times New Roman", serif;
+  color-scheme:dark;
+}
+body{margin:0}
+*,*::before,*::after{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{
+  color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-text-size-adjust:100%;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+.app{max-width:680px;margin:0 auto;padding-bottom:120px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent-hi);outline-offset:2px;border-radius:6px}
+[hidden]{display:none!important}
+.ic{display:inline-grid;place-items:center;line-height:0;flex:none}
+.ic svg{width:22px;height:22px}
+.view{animation:rise .22s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.view{animation:none}*{transition:none!important}}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-weight:500}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.sm{min-height:40px;padding:0 16px;font-size:15px}
+.btn.danger{color:var(--danger);border-color:rgba(239,111,94,.4);background:transparent}
+.btn.danger-solid{background:var(--danger);border-color:var(--danger);color:#1a0705;font-weight:600}
+@media (hover:hover){.btn:not(.primary):not(.danger-solid):hover{border-color:var(--accent-line)}.btn.primary:hover{background:var(--accent-hi)}}
+.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
+.icon-btn.is-fav{color:var(--accent)}
+.icon-btn.is-fav svg,.row-fav svg{fill:var(--accent);stroke:var(--accent)}
+@media (hover:hover){.icon-btn:hover{color:var(--fg);background:var(--surface)}}
+.linkbtn{color:var(--accent-hi);text-decoration:underline;text-underline-offset:3px;text-align:left;min-height:32px}
+
+/* list view */
+.head{padding:30px 0 0}
+.brand{font-family:var(--display);font-size:clamp(36px,10.5vw,48px);line-height:1;letter-spacing:.005em}
+.brand i{color:var(--accent)}
+.stats{color:var(--muted);font-size:13px;letter-spacing:.04em;margin-top:10px;font-variant-numeric:tabular-nums}
+.search{position:relative;margin-top:20px}
+.search .ic{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
+.search input{padding-left:46px;height:48px;border-radius:999px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.chip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-hi)}
+.list{margin-top:6px}
+.row{display:flex;align-items:flex-start;gap:12px;width:100%;text-align:left;padding:18px 0;border-bottom:1px solid var(--line)}
+.row-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.row-title{font-family:var(--display);font-size:23px;line-height:1.18;overflow-wrap:anywhere}
+.row-meta{font-size:13px;color:var(--muted);letter-spacing:.02em}
+.row-snip{font-family:var(--lyric);font-style:italic;font-size:16px;color:#cdbac4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-fav{color:var(--accent);padding-top:3px}
+.row-fav svg{width:18px;height:18px}
+@media (hover:hover){.row:hover .row-title{color:var(--accent-hi)}}
+mark{background:var(--accent-soft);color:var(--accent-hi);border-radius:3px;padding:0 1px}
+.quiet{color:var(--muted);padding:28px 0;margin:0}
+.empty{padding:34px 0 0}
+.empty h2{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.1;margin:0 0 10px}
+.empty p{color:var(--muted);margin:0 0 22px;max-width:34em}
+.eg-label{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin:40px 0 0;padding-bottom:2px;border-bottom:1px solid var(--line)}
+.foot{margin-top:30px;padding-top:16px;border-top:1px solid var(--line);color:var(--faint);font-size:13px;display:flex;flex-direction:column;gap:10px}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:25;min-height:54px;padding:0 24px 0 18px;box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 0 1px rgba(233,171,193,.28)}
+
+/* top bar for reader and editor */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-height:62px;border-bottom:1px solid var(--line)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding-right:10px;margin-left:-4px;color:var(--accent-hi);font-weight:500}
+.acts{display:flex;gap:2px;margin-right:-8px}
+.top-title{flex:1;text-align:center;color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.discard{flex-basis:100%;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:2px 0 12px;font-size:15px}
+.dgrp{display:flex;gap:8px;flex-wrap:wrap}
+
+/* reader */
+.r-title{font-family:var(--display);font-weight:400;font-size:clamp(34px,10vw,46px);line-height:1.08;margin:26px 0 8px;text-wrap:balance;overflow-wrap:anywhere}
+.r-artist{color:var(--muted);margin:0}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.tag{font-size:12px;letter-spacing:.04em;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-variant-numeric:tabular-nums}
+.tag.key{color:var(--accent-hi);border-color:var(--accent-line);background:var(--accent-soft)}
+.banner{margin-top:20px;padding:12px 14px;border:1px dashed var(--accent-line);border-radius:12px;color:var(--accent-hi);font-size:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:26px;padding-top:12px;border-top:1px solid var(--line)}
+.tools .lbl{margin:0}
+.sizer{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.sizer button{width:52px;height:40px;display:grid;place-items:center;color:var(--accent-hi);font-family:var(--lyric)}
+.sizer button+button{border-left:1px solid var(--line)}
+.lyrics{font-family:var(--lyric);font-size:var(--lyric-size,19px);line-height:1.75;margin-top:14px;max-width:36em}
+.ln{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.gap{height:.9em}
+.sec{font-family:var(--body);font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);margin:30px 0 8px}
+.sec:first-child{margin-top:12px}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.notes{margin-top:38px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.notes p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#d9c9d1}
+.acts-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:34px}
+.confirm{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.meta-foot{margin-top:26px;color:var(--faint);font-size:13px;font-variant-numeric:tabular-nums}
+
+/* editor */
+.form{display:flex;flex-direction:column;gap:20px;padding:24px 0 8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field{min-width:0}
+.field label{display:block;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+input,textarea{width:100%;min-width:0;font:inherit;font-size:16px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;caret-color:var(--accent-hi)}
+input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+::placeholder{color:var(--faint)}
+textarea{resize:none;display:block}
+#f-lyrics{font-family:var(--lyric);font-size:19px;line-height:1.7;min-height:18rem}
+#f-notes{min-height:5.5rem}
+.sections{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+.sections::-webkit-scrollbar{display:none}
+.sec-chip{flex:none;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--accent-line);background:var(--accent-soft);color:var(--accent-hi);font-size:14px;font-weight:500}
+.err{color:var(--danger);font-size:14px;min-height:1.2em;margin-top:6px}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:40;max-width:calc(100vw - 32px);background:var(--surface-2);border:1px solid var(--accent-line);color:var(--fg);padding:10px 18px;border-radius:999px;font-size:14px;text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.55)}
+</style>
+
+
+<div class="app" id="app"></div>
+<button class="btn primary fab" id="fab" type="button" hidden></button>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  try {
+    var head = document.head;
+    function add(tag, attrs) {
+      var el = document.createElement(tag);
+      Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+      head.appendChild(el);
+    }
+    add("meta", { name: "theme-color", content: "#09060a" });
+    add("meta", { name: "mobile-web-app-capable", content: "yes" });
+    add("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
+    add("meta", { name: "apple-mobile-web-app-title", content: "Lyric box" });
+    add("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black" });
+    add("link", { rel: "icon", type: "image/png", sizes: "512x512", href: "data:image/png;base64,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" });
+    add("link", { rel: "apple-touch-icon", sizes: "180x180", href: "data:image/png;base64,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" });
+  } catch (e) {}
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+
+  var KEY_DEVICE = "lyricbox.device.v1";
+  var KEY_CACHE = "lyricbox.shared.v1";
+  var KEY_SIZE = "lyricbox.size.v1";
+  var root = document.getElementById("app");
+  var fab = document.getElementById("fab");
+  var toastEl = document.getElementById("toast");
+
+  /* ---------- tiny DOM helper: user text only ever goes in as text ---------- */
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        var v = props[k];
+        if (v == null || v === false) return;
+        if (k === "class") el.className = v;
+        else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
+        else el.setAttribute(k, v === true ? "" : v);
+      });
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var kids = [].concat(arguments[i]);
+      for (var j = 0; j < kids.length; j++) {
+        var kid = kids[j];
+        if (kid == null || kid === false) continue;
+        el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+      }
+    }
+    return el;
+  }
+
+  var PATHS = {
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+    trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>'
+  };
+  function icon(name) {
+    var s = document.createElement("span");
+    s.className = "ic";
+    s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + PATHS[name] + "</svg>";
+    return s;
+  }
+
+  /* ---------- songs ---------- */
+  var EXAMPLE = {
+    id: "example", title: "Velvet static", artist: "Example song", key: "F#m", bpm: 84,
+    tags: ["late night", "demo"],
+    lyrics: [
+      "[Verse 1]",
+      "Streetlight hums a half-remembered tune",
+      "Your coat still hangs on the back of the room",
+      "I count the seconds in the kettle's sigh",
+      "Every quiet thing is learning how to lie",
+      "",
+      "[Chorus]",
+      "Hold the dark like it's a shade of rose",
+      "Say my name where the slow light goes",
+      "We were louder than the weather, softer than the snow",
+      "Hold the dark like it's a shade of rose",
+      "",
+      "[Verse 2]",
+      "Window glass is fogged with all we didn't say",
+      "The radio is leaving in its own sweet way",
+      "I trace your initials, then I let them fade",
+      "Some things are only brave when they're afraid",
+      "",
+      "[Bridge]",
+      "Static, velvet static",
+      "Sing it low, sing it low"
+    ].join("\n"),
+    notes: "A sample so you can see how lyrics look here. Tap New song to add your own.",
+    fav: false, createdAt: null, updatedAt: null
+  };
+
+  function str(v) { return typeof v === "string" ? v : ""; }
+  function num(v) { return typeof v === "number" && isFinite(v) ? v : null; }
+  function norm(id, d) {
+    d = d || {};
+    return {
+      id: String(id), title: str(d.title), artist: str(d.artist), key: str(d.key), bpm: num(d.bpm),
+      tags: Array.isArray(d.tags) ? d.tags.map(String).filter(Boolean) : [],
+      lyrics: str(d.lyrics), notes: str(d.notes), fav: !!d.fav,
+      createdAt: num(d.createdAt), updatedAt: num(d.updatedAt)
+    };
+  }
+
+  var mem = {};
+  function readKey(k) {
+    try {
+      var raw = localStorage.getItem(k);
+      if (raw) {
+        var arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr.map(function (s) { return norm(s && s.id, s); });
+      }
+    } catch (e) {}
+    return (mem[k] || []).slice();
+  }
+  function writeKey(k, list) {
+    mem[k] = list.slice();
+    try { localStorage.setItem(k, JSON.stringify(list)); } catch (e) {}
+  }
+  function loadSize() {
+    try { var n = parseInt(localStorage.getItem(KEY_SIZE), 10); if (n >= 15 && n <= 30) return n; } catch (e) {}
+    return 19;
+  }
+
+  var state = {
+    songs: [], mode: "connecting", view: "list", openId: null,
+    query: "", filter: "all", size: loadSize(), note: "", downloads: null, readSig: "", readOnly: false, mine: []
+  };
+  (function () {
+    var cached = readKey(KEY_CACHE);
+    state.songs = cached.length ? cached : readKey(KEY_DEVICE);
+  })();
+  var col = null, mineCol = null;
+  var ui = {};
+
+  /* ---------- lyric parsing ---------- */
+  var SEC_BRACKET = /^\s*\[\s*([^\]]{1,40}?)\s*\]\s*:?\s*$/;
+  var SEC_WORD = /^\s*(intro|verse|pre-?chorus|chorus|post-?chorus|hook|bridge|refrain|outro|interlude|solo|tag)(\s*\d+)?\s*:?\s*$/i;
+  function secLabel(line) {
+    var m = line.match(SEC_BRACKET);
+    if (m) return m[1];
+    if (SEC_WORD.test(line)) return line.trim().replace(/:$/, "");
+    return null;
+  }
+  function counts(text) {
+    var lines = 0, words = 0;
+    text.split("\n").forEach(function (l) {
+      if (!l.trim() || secLabel(l) !== null) return;
+      lines++;
+      words += l.trim().split(/\s+/).length;
+    });
+    return { lines: lines, words: words };
+  }
+  function bodyLines(s) {
+    return s.lyrics.split("\n").filter(function (l) { return l.trim() && secLabel(l) === null; }).map(function (l) { return l.trim(); });
+  }
+  function snippetFor(s, q) {
+    var ls = bodyLines(s);
+    if (!ls.length) return "";
+    if (q) {
+      for (var i = 0; i < ls.length; i++) if (ls[i].toLowerCase().indexOf(q) >= 0) return ls[i];
+    }
+    return ls[0];
+  }
+  function metaLine(s) {
+    return [s.artist, s.key, s.bpm ? s.bpm + " BPM" : ""].filter(Boolean).join(" · ");
+  }
+  function hl(text, q) {
+    if (!q) return [text];
+    var out = [], low = text.toLowerCase(), i = 0;
+    for (;;) {
+      var j = low.indexOf(q, i);
+      if (j < 0) { out.push(text.slice(i)); break; }
+      if (j > i) out.push(text.slice(i, j));
+      out.push(h("mark", null, text.slice(j, j + q.length)));
+      i = j + q.length;
+    }
+    return out;
+  }
+  function sorted(list) {
+    return list.slice().sort(function (a, b) {
+      return (b.updatedAt || 0) - (a.updatedAt || 0) || a.title.localeCompare(b.title);
+    });
+  }
+  function fmtDate(ts) {
+    try { return new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
+    catch (e) { return ""; }
+  }
+  function newId() { return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function getSong(id) { return id === "example" ? EXAMPLE : state.songs.find(function (s) { return s.id === id; }); }
+
+  var toastTimer;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2800);
+  }
+
+  /* ---------- saving ---------- */
+  function cacheNow() { writeKey(state.mode === "cloud" ? KEY_CACHE : KEY_DEVICE, state.songs); }
+
+  async function persist(song, patch) {
+    if (state.mode === "connecting") {
+      var e = new Error("connecting"); e.code = "connecting"; throw e;
+    }
+    if (state.mode === "cloud") {
+      var ref = col.doc(song.id);
+      if (patch) await ref.update(patch); else await ref.set(song);
+    }
+    var i = state.songs.findIndex(function (x) { return x.id === song.id; });
+    if (i >= 0) state.songs[i] = song; else state.songs.push(song);
+    cacheNow();
+    songsChanged();
+  }
+  async function removeSong(id) {
+    if (state.mode === "connecting") {
+      var e = new Error("connecting"); e.code = "connecting"; throw e;
+    }
+    if (state.mode === "cloud") await col.doc(id).delete();
+    state.songs = state.songs.filter(function (x) { return x.id !== id; });
+    cacheNow();
+  }
+  function saveError(e) {
+    if (e && e.code === "connecting") toast("Still connecting to your account. Try again in a moment.");
+    else if (e && e.code === "invalid_argument") toast("This account can only view these songs.");
+    else if (e && e.code === "quota_exceeded") toast("Your songbook is full. Delete a song to add more.");
+    else toast("Couldn't save. Try again.");
+  }
+
+  /* ---------- navigation ---------- */
+  function goList() { state.view = "list"; state.openId = null; render(); window.scrollTo(0, 0); }
+  function openSong(id) { state.view = "read"; state.openId = id; render(); window.scrollTo(0, 0); }
+  function openEditor(id) { state.view = "edit"; state.openId = id; render(); window.scrollTo(0, 0); }
+
+  function render() {
+    root.textContent = "";
+    ui = {};
+    if (state.view === "list") renderList();
+    else if (state.view === "read") renderRead();
+    else renderEdit();
+    fab.hidden = state.view !== "list" || state.readOnly;
+  }
+
+  function songsChanged() {
+    if (state.view === "list") updateList();
+    else if (state.view === "read") {
+      var s = getSong(state.openId);
+      if (!s) goList();
+      else if (JSON.stringify(s) !== state.readSig) render();
+    }
+  }
+
+  /* ---------- list view ---------- */
+  function rowFor(s, q) {
+    var meta = metaLine(s), snip = snippetFor(s, q);
+    return h("button", { class: "row", type: "button", onclick: function () { openSong(s.id); } },
+      h("span", { class: "row-main" },
+        h("span", { class: "row-title" }, hl(s.title || "Untitled", q)),
+        meta ? h("span", { class: "row-meta" }, hl(meta, q)) : null,
+        snip ? h("span", { class: "row-snip" }, hl(snip, q)) : null),
+      s.fav ? h("span", { class: "row-fav", "aria-label": "Favorite" }, icon("heart")) : null);
+  }
+
+  function emptyState() {
+    return h("div", { class: "empty" },
+      h("h2", null, "No songs yet"),
+      h("p", null, "Paste or write lyrics and they stay here. Search by title, artist, or any line you half remember."),
+      state.readOnly ? null : h("button", { class: "btn primary", type: "button", onclick: function () { openEditor(null); } }, icon("plus"), "Add your first song"),
+      h("div", { class: "eg-label" }, "Example"),
+      rowFor(EXAMPLE, ""));
+  }
+
+  function renderList() {
+    var wrap = h("div", { class: "view" });
+    ui.stats = h("div", { class: "stats" });
+    var head = h("div", { class: "head" }, h("div", { class: "brand" }, "Lyric ", h("i", null, "box")), ui.stats);
+    var input = h("input", {
+      id: "q", type: "search", placeholder: "Search titles, artists or any line",
+      autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-label": "Search songs"
+    });
+    input.value = state.query;
+    input.addEventListener("input", function () { state.query = input.value; updateList(); });
+    ui.chipAll = h("button", { class: "chip", type: "button", onclick: function () { state.filter = "all"; updateList(); } });
+    ui.chipFav = h("button", { class: "chip", type: "button", onclick: function () { state.filter = "fav"; updateList(); } });
+    ui.results = h("div", { class: "list" });
+    ui.foot = h("div", { class: "foot" });
+    wrap.append(head, h("div", { class: "search" }, icon("search"), input),
+      h("div", { class: "chips" }, ui.chipAll, ui.chipFav), ui.results, ui.foot);
+    root.append(wrap);
+    updateList();
+  }
+
+  function updateList() {
+    if (state.view !== "list" || !ui.results) return;
+    var total = state.songs.length;
+    var favs = state.songs.filter(function (s) { return s.fav; }).length;
+    var words = state.songs.reduce(function (n, s) { return n + counts(s.lyrics).words; }, 0);
+    ui.stats.textContent = total
+      ? total + (total === 1 ? " song" : " songs") + " · " + words.toLocaleString() + " words"
+      : (state.mode === "connecting" ? "Opening your songbook" : "Nothing saved yet");
+    ui.chipAll.textContent = "All " + total;
+    ui.chipFav.textContent = "Favorites " + favs;
+    ui.chipAll.setAttribute("aria-pressed", String(state.filter === "all"));
+    ui.chipFav.setAttribute("aria-pressed", String(state.filter === "fav"));
+
+    var q = state.query.trim().toLowerCase();
+    var list = sorted(state.songs).filter(function (s) {
+      if (state.filter === "fav" && !s.fav) return false;
+      if (!q) return true;
+      return [s.title, s.artist, s.key, s.tags.join(" "), s.lyrics, s.notes].join("\n").toLowerCase().indexOf(q) >= 0;
+    });
+
+    ui.results.textContent = "";
+    if (total === 0) {
+      ui.results.append(state.mode === "connecting" ? h("p", { class: "quiet" }, "Opening your songbook…") : emptyState());
+    } else if (!list.length) {
+      ui.results.append(h("p", { class: "quiet" }, state.filter === "fav" && !q
+        ? "No favorites yet. Tap the heart on a song to keep it here."
+        : "No songs match that. Try a word from the lyrics."));
+    } else {
+      list.forEach(function (s) { ui.results.append(rowFor(s, q)); });
+    }
+
+    ui.foot.textContent = "";
+    if (state.mode === "cloud") ui.foot.append(h("div", null, state.readOnly
+      ? "Shared songbook. You can read these songs but not change them."
+      : "Shared songbook. Everyone you share this page with can see, add, edit and delete songs."));
+    if (state.mode === "device") ui.foot.append(h("div", null, "Saved on this phone only. Use Back up to move your songs to another phone."));
+    if (state.note) ui.foot.append(h("div", null, state.note));
+    if (state.mode === "cloud" && !state.readOnly) {
+      if (state.mine.length) ui.foot.append(h("button", { class: "linkbtn", type: "button", onclick: importMine },
+        "Move " + state.mine.length + (state.mine.length === 1 ? " song" : " songs") + " from your private list into the shared songbook"));
+      var dev = readKey(KEY_DEVICE);
+      if (dev.length) ui.foot.append(h("button", { class: "linkbtn", type: "button", onclick: importDevice },
+        "Move " + dev.length + (dev.length === 1 ? " song" : " songs") + " saved on this device into the shared songbook"));
+    }
+    if (state.downloads && total) ui.foot.append(h("button", { class: "linkbtn", type: "button", onclick: exportAll }, "Export all songs as .txt"));
+    if (total) ui.foot.append(h("button", { class: "linkbtn", type: "button", onclick: backup }, "Back up songs to a file"));
+    ui.foot.append(h("button", { class: "linkbtn", type: "button", onclick: restore }, "Restore songs from a backup file"));
+    ui.foot.hidden = !ui.foot.childNodes.length;
+    fab.disabled = state.mode === "connecting";
+    fab.hidden = state.readOnly;
+  }
+
+  async function importDevice() {
+    var dev = readKey(KEY_DEVICE), moved = 0;
+    try {
+      for (var i = 0; i < dev.length; i++) {
+        if (!state.songs.some(function (x) { return x.id === dev[i].id; })) {
+          await col.doc(dev[i].id).set(dev[i]);
+          moved++;
+        }
+      }
+      writeKey(KEY_DEVICE, []);
+      toast(moved ? "Moved " + moved + (moved === 1 ? " song" : " songs") + " to the shared songbook" : "Those songs were already in the shared songbook");
+      updateList();
+    } catch (e) { saveError(e); }
+  }
+
+  async function importMine() {
+    var mine = state.mine.slice(), moved = 0;
+    try {
+      for (var i = 0; i < mine.length; i++) {
+        await col.doc(mine[i].id).set(mine[i]);
+        await mineCol.doc(mine[i].id).delete();
+        moved++;
+      }
+      state.mine = [];
+      toast("Moved " + moved + (moved === 1 ? " song" : " songs") + " to the shared songbook");
+    } catch (e) {
+      state.mine = mine.slice(moved);
+      saveError(e);
+    }
+    updateList();
+  }
+
+  function saveFile(name, data, mime) {
+    var url = URL.createObjectURL(new Blob([data], { type: mime }));
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  function backup() {
+    var payload = JSON.stringify({ app: "lyric-box", version: 1, exportedAt: Date.now(), songs: state.songs }, null, 2);
+    saveFile("lyric-box-backup.json", payload, "application/json");
+    toast("Backup file created");
+  }
+
+  function restore() {
+    var input = h("input", { type: "file", accept: ".json,application/json", style: "position:fixed;left:-9999px;top:0" });
+    input.addEventListener("change", async function () {
+      var f = input.files && input.files[0];
+      input.remove();
+      if (!f) return;
+      try {
+        var data = JSON.parse(await f.text());
+        var items = Array.isArray(data) ? data : data && data.songs;
+        if (!Array.isArray(items)) throw new Error("bad file");
+        var added = 0;
+        for (var i = 0; i < items.length; i++) {
+          var raw = items[i];
+          if (!raw || typeof raw !== "object") continue;
+          var s = norm(raw.id || newId(), raw);
+          if (!s.title && !s.lyrics) continue;
+          var have = getSong(s.id);
+          if (have && (have.updatedAt || 0) >= (s.updatedAt || 0)) continue;
+          await persist(s);
+          added++;
+        }
+        toast(added ? "Restored " + added + (added === 1 ? " song" : " songs") : "Nothing new in that file");
+      } catch (e) { toast("That file isn't a Lyric box backup."); }
+    });
+    document.body.append(input);
+    input.click();
+  }
+
+  async function exportAll() {
+    var sep = "\n\n\n----------------------------------------\n\n";
+    var text = sorted(state.songs).map(function (s) {
+      var head = [s.title || "Untitled", metaLine(s)].filter(Boolean).join("\n");
+      return head + "\n\n" + s.lyrics.trim() + (s.notes ? "\n\nNotes: " + s.notes : "");
+    }).join(sep);
+    try {
+      await state.downloads.save({ filename: "lyric-box-songs.txt", data: text });
+      toast("Songs exported");
+    } catch (e) {
+      if (e && e.code === "declined") return;
+      toast(e && e.code === "host_unavailable" ? "This app can't save files. Open the page in a browser to export." : "Couldn't export right now.");
+    }
+  }
+
+  /* ---------- reader ---------- */
+  function lyricsNode(text) {
+    var box = h("div", { class: "lyrics" });
+    box.style.setProperty("--lyric-size", state.size + "px");
+    if (!text.trim()) {
+      box.append(h("p", { class: "quiet" }, "No lyrics yet. Tap the pencil to add them."));
+      return box;
+    }
+    var lastGap = true;
+    text.split("\n").forEach(function (l) {
+      var sec = secLabel(l);
+      if (sec !== null) { box.append(h("div", { class: "sec" }, sec)); lastGap = true; }
+      else if (!l.trim()) { if (!lastGap) box.append(h("div", { class: "gap" })); lastGap = true; }
+      else { box.append(h("p", { class: "ln" }, l.replace(/\s+$/, ""))); lastGap = false; }
+    });
+    return box;
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast("Lyrics copied"); return; } catch (e) {}
+    try {
+      var ta = h("textarea", { readonly: true, style: "position:fixed;left:-9999px;top:0;opacity:0" });
+      ta.value = text;
+      document.body.append(ta);
+      ta.select();
+      var ok = document.execCommand("copy");
+      ta.remove();
+      if (ok) { toast("Lyrics copied"); return; }
+    } catch (e) {}
+    toast("Copy is blocked here. Select the lyrics and copy by hand.");
+  }
+
+  async function toggleFav(s) {
+    try { await persist(Object.assign({}, s, { fav: !s.fav }), { fav: !s.fav }); }
+    catch (e) { saveError(e); }
+  }
+  async function doDelete(s) {
+    try { await removeSong(s.id); toast("Song deleted"); goList(); }
+    catch (e) { saveError(e); }
+  }
+
+  function renderRead() {
+    var s = getSong(state.openId);
+    if (!s) { state.view = "list"; state.openId = null; return render(); }
+    state.readSig = JSON.stringify(s);
+    var ex = s === EXAMPLE;
+
+    var favBtn = ex || state.readOnly ? null : h("button", {
+      class: "icon-btn" + (s.fav ? " is-fav" : ""), type: "button",
+      "aria-label": s.fav ? "Remove from favorites" : "Add to favorites", "aria-pressed": String(s.fav),
+      onclick: function () { toggleFav(s); }
+    }, icon("heart"));
+    var editBtn = ex || state.readOnly ? null : h("button", {
+      class: "icon-btn", type: "button", "aria-label": "Edit song", onclick: function () { openEditor(s.id); }
+    }, icon("edit"));
+    var top = h("div", { class: "top" },
+      h("button", { class: "back", type: "button", onclick: goList }, icon("back"), "Songs"),
+      h("div", { class: "acts" }, favBtn, editBtn));
+
+    var tags = h("div", { class: "tags" });
+    if (s.key) tags.append(h("span", { class: "tag key" }, "Key " + s.key));
+    if (s.bpm) tags.append(h("span", { class: "tag" }, s.bpm + " BPM"));
+    s.tags.forEach(function (t) { tags.append(h("span", { class: "tag" }, t)); });
+    tags.hidden = !tags.childNodes.length;
+
+    var lyr = lyricsNode(s.lyrics);
+    function setSize(n) {
+      state.size = Math.max(15, Math.min(30, n));
+      try { localStorage.setItem(KEY_SIZE, String(state.size)); } catch (e) {}
+      lyr.style.setProperty("--lyric-size", state.size + "px");
+    }
+    var tools = h("div", { class: "tools" },
+      h("p", { class: "lbl" }, "Lyrics"),
+      h("div", { class: "sizer", role: "group", "aria-label": "Text size" },
+        h("button", { type: "button", "aria-label": "Smaller text", onclick: function () { setSize(state.size - 2); } }, h("span", { style: "font-size:14px" }, "A")),
+        h("button", { type: "button", "aria-label": "Larger text", onclick: function () { setSize(state.size + 2); } }, h("span", { style: "font-size:22px" }, "A"))));
+
+    var view = h("div", { class: "view" }, top,
+      h("h1", { class: "r-title" }, s.title || "Untitled"),
+      s.artist ? h("p", { class: "r-artist" }, s.artist) : null,
+      tags);
+
+    if (ex && !state.readOnly) {
+      view.append(h("div", { class: "banner" },
+        h("span", null, "Example song, not saved."),
+        h("button", { class: "btn sm primary", type: "button", onclick: function () {
+          var copy = Object.assign({}, EXAMPLE, { id: newId(), artist: "", notes: "", tags: [], title: "Velvet static (copy)", createdAt: Date.now(), updatedAt: Date.now() });
+          persist(copy).then(function () { openSong(copy.id); }).catch(saveError);
+        } }, "Keep a copy")));
+    }
+    view.append(tools, lyr);
+
+    if (s.notes) view.append(h("div", { class: "notes" }, h("p", { class: "lbl" }, "Notes"), h("p", null, s.notes)));
+
+    var actions = h("div", { class: "acts-row" },
+      h("button", { class: "btn sm", type: "button", onclick: function () { copyText(s.lyrics); } }, icon("copy"), "Copy lyrics"));
+    if (!ex && !state.readOnly) {
+      var askBtn = h("button", { class: "btn sm danger", type: "button" }, icon("trash"), "Delete");
+      var confirmBox = h("div", { class: "confirm", hidden: true },
+        h("span", null, "Delete this song for good?"),
+        h("button", { class: "btn sm", type: "button", onclick: function () { confirmBox.hidden = true; askBtn.hidden = false; } }, "Keep"),
+        h("button", { class: "btn sm danger-solid", type: "button", onclick: function () { doDelete(s); } }, "Delete"));
+      askBtn.addEventListener("click", function () { askBtn.hidden = true; confirmBox.hidden = false; });
+      actions.append(askBtn, confirmBox);
+    }
+    view.append(actions);
+
+    var c = counts(s.lyrics);
+    var foot = c.lines + (c.lines === 1 ? " line" : " lines") + " · " + c.words + (c.words === 1 ? " word" : " words");
+    if (s.updatedAt) foot += " · Edited " + fmtDate(s.updatedAt);
+    view.append(h("div", { class: "meta-foot" }, foot));
+    root.append(view);
+  }
+
+  /* ---------- editor ---------- */
+  function renderEdit() {
+    var cur = state.openId ? getSong(state.openId) : null;
+    if (state.openId && !cur) { state.view = "list"; state.openId = null; return render(); }
+
+    var F = {};
+    function field(id, label, el) { return h("div", { class: "field" }, h("label", { for: id }, label), el); }
+    F.title = h("input", { id: "f-title", type: "text", placeholder: "Song title", autocomplete: "off", maxlength: "120" });
+    F.artist = h("input", { id: "f-artist", type: "text", placeholder: "Who sings it", autocomplete: "off", maxlength: "120" });
+    F.key = h("input", { id: "f-key", type: "text", placeholder: "Am", autocomplete: "off", autocapitalize: "characters", maxlength: "12" });
+    F.bpm = h("input", { id: "f-bpm", type: "number", inputmode: "numeric", placeholder: "92", min: "20", max: "400" });
+    F.tags = h("input", { id: "f-tags", type: "text", placeholder: "late night, slow, demo", autocomplete: "off", maxlength: "160" });
+    F.lyrics = h("textarea", { id: "f-lyrics", placeholder: "Paste or write lyrics here. Put a section name in brackets on its own line, like [Chorus].", spellcheck: "true" });
+    F.notes = h("textarea", { id: "f-notes", placeholder: "Chords, ideas, where you wrote it", rows: "3" });
+    F.title.value = cur ? cur.title : "";
+    F.artist.value = cur ? cur.artist : "";
+    F.key.value = cur ? cur.key : "";
+    F.bpm.value = cur && cur.bpm != null ? String(cur.bpm) : "";
+    F.tags.value = cur ? cur.tags.join(", ") : "";
+    F.lyrics.value = cur ? cur.lyrics : "";
+    F.notes.value = cur ? cur.notes : "";
+
+    function snapshot() {
+      return JSON.stringify([F.title.value, F.artist.value, F.key.value, F.bpm.value, F.tags.value, F.lyrics.value, F.notes.value]);
+    }
+    var base = snapshot();
+
+    function grow() {
+      F.lyrics.style.height = "auto";
+      F.lyrics.style.height = Math.max(F.lyrics.scrollHeight + 4, 288) + "px";
+    }
+    F.lyrics.addEventListener("input", grow);
+
+    function insertSection(name) {
+      var ta = F.lyrics, v = ta.value;
+      var a = typeof ta.selectionStart === "number" ? ta.selectionStart : v.length;
+      var b = typeof ta.selectionEnd === "number" ? ta.selectionEnd : a;
+      var before = v.slice(0, a), after = v.slice(b);
+      var lead = before === "" || /\n\n$/.test(before) ? "" : /\n$/.test(before) ? "\n" : "\n\n";
+      var ins = lead + "[" + name + "]\n";
+      ta.value = before + ins + after;
+      var pos = before.length + ins.length;
+      ta.focus();
+      ta.setSelectionRange(pos, pos);
+      grow();
+    }
+    var bar = h("div", { class: "sections", role: "group", "aria-label": "Add a section label" },
+      ["Intro", "Verse", "Pre-chorus", "Chorus", "Bridge", "Outro"].map(function (n) {
+        return h("button", { class: "sec-chip", type: "button", onclick: function () { insertSection(n); } }, "+ " + n);
+      }));
+
+    var err = h("div", { class: "err", role: "alert" });
+    var saveBtn = h("button", { class: "btn primary sm", type: "button" }, "Save");
+
+    function goBack() { if (cur) openSong(cur.id); else goList(); }
+    var discard = h("div", { class: "discard", hidden: true },
+      h("span", null, "Discard your changes?"),
+      h("span", { class: "dgrp" },
+        h("button", { class: "btn sm", type: "button", onclick: function () { discard.hidden = true; } }, "Keep editing"),
+        h("button", { class: "btn sm danger", type: "button", onclick: goBack }, "Discard")));
+    function onCancel() { if (snapshot() !== base) discard.hidden = false; else goBack(); }
+
+    async function save() {
+      var title = F.title.value.trim();
+      if (!title) { err.textContent = "Give the song a title."; F.title.focus(); return; }
+      err.textContent = "";
+      var n = parseInt(F.bpm.value, 10);
+      var now = Date.now();
+      var song = {
+        id: cur ? cur.id : newId(),
+        title: title,
+        artist: F.artist.value.trim(),
+        key: F.key.value.trim(),
+        bpm: isFinite(n) && n > 0 ? Math.min(n, 400) : null,
+        tags: Array.from(new Set(F.tags.value.split(",").map(function (t) { return t.trim(); }).filter(Boolean))).slice(0, 8),
+        lyrics: F.lyrics.value.replace(/\s+$/, ""),
+        notes: F.notes.value.trim(),
+        fav: cur ? cur.fav : false,
+        createdAt: cur && cur.createdAt ? cur.createdAt : now,
+        updatedAt: now
+      };
+      saveBtn.disabled = true;
+      try { await persist(song); toast("Saved"); openSong(song.id); }
+      catch (e) { saveBtn.disabled = false; saveError(e); }
+    }
+    saveBtn.addEventListener("click", save);
+
+    var top = h("div", { class: "top" },
+      h("button", { class: "back", type: "button", onclick: onCancel }, icon("x"), "Cancel"),
+      h("div", { class: "top-title" }, cur ? "Edit song" : "New song"),
+      saveBtn, discard);
+
+    var form = h("div", { class: "form" },
+      h("div", { class: "field" }, h("label", { for: "f-title" }, "Title"), F.title, err),
+      field("f-artist", "Artist", F.artist),
+      h("div", { class: "two" }, field("f-key", "Key", F.key), field("f-bpm", "Tempo (BPM)", F.bpm)),
+      field("f-tags", "Tags", F.tags),
+      h("div", { class: "field" }, h("label", { for: "f-lyrics" }, "Lyrics"), bar, F.lyrics),
+      field("f-notes", "Notes", F.notes));
+
+    root.append(h("div", { class: "view" }, top, form));
+    requestAnimationFrame(function () { grow(); if (!cur) F.title.focus(); });
+  }
+
+  /* ---------- start up ---------- */
+  fab.append(icon("plus"), document.createTextNode("New song"));
+  fab.addEventListener("click", function () { openEditor(null); });
+
+  function boot() {
+    state.mode = "device";
+    state.songs = readKey(KEY_DEVICE);
+    state.downloads = {
+      save: function (o) { saveFile(o.filename, o.data, "text/plain"); return Promise.resolve(); }
+    };
+    render();
+  }
+  boot();
+})();
+</script>
+
+</body></html>
